@@ -48,19 +48,38 @@ export function ChatMessageList({
 
         return (
           <div key={msg.id} className={`msg-row ${msg.role}`}>
-            <div className={`msg-bubble ${msg.role}`}>
-              {msg.role === 'assistant' && hookLabel && msg.lens && (
-                <div>
-                  <span className={`hook-pill ${msg.lens}`}>{hookLabel}</span>
+            {msg.role === 'assistant' ? (
+              <div className="msg-assistant-line">
+                <img
+                  src="./icon-192.png"
+                  alt="정재비서"
+                  className="msg-avatar"
+                  width={28}
+                  height={28}
+                />
+                <div className="msg-bubble assistant">
+                  {hookLabel && msg.lens && (
+                    <div>
+                      <span className={`hook-pill ${msg.lens}`}>{hookLabel}</span>
+                    </div>
+                  )}
+
+                  <div>{msg.text}</div>
+
+                  {msg.scheduleBadge && (
+                    <div className="schedule-inline-badge">{msg.scheduleBadge}</div>
+                  )}
                 </div>
-              )}
+              </div>
+            ) : (
+              <div className="msg-bubble user">
+                <div>{msg.text}</div>
 
-              <div>{msg.text}</div>
-
-              {msg.scheduleBadge && (
-                <div className="schedule-inline-badge">{msg.scheduleBadge}</div>
-              )}
-            </div>
+                {msg.scheduleBadge && (
+                  <div className="schedule-inline-badge">{msg.scheduleBadge}</div>
+                )}
+              </div>
+            )}
 
             {linkedCard && <SummaryCardBubble card={linkedCard} onToast={onToast} />}
 
@@ -85,7 +104,16 @@ export function ChatMessageList({
 
       {isThinking && (
         <div className="msg-row assistant">
-          <div className="typing-bubble">정재비서가 빈틈 살펴보는 중…</div>
+          <div className="msg-assistant-line">
+            <img
+              src="./icon-192.png"
+              alt="정재비서"
+              className="msg-avatar"
+              width={28}
+              height={28}
+            />
+            <div className="typing-bubble">정재비서가 빈틈 살펴보는 중…</div>
+          </div>
         </div>
       )}
 

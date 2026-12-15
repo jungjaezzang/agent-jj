@@ -15,11 +15,11 @@ export function ChatHeader({
     <header className="chat-header">
       <div className="brand-block">
         <img
-          src="./icon.svg"
-          alt="정재비서 아이콘"
+          src="./icon-192.png"
+          alt="정재비서 강아지 캐릭터 로고"
           className="brand-logo"
-          width={34}
-          height={34}
+          width={38}
+          height={38}
         />
         <div className="brand-title-group">
           <h1 className="brand-title">정재비서</h1>

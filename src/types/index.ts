@@ -52,12 +52,28 @@ export interface ChatMessage {
   engineSource?: BrainMode;
 }
 
+export type TopicDomain =
+  | 'overseas_travel'
+  | 'outing'
+  | 'career'
+  | 'purchase'
+  | 'study_habit'
+  | 'relationship'
+  | 'finance'
+  | 'appointment'
+  | 'general';
+
+export type SubFocusAngle = 'when' | 'budget' | 'where' | 'who' | 'general';
+
 export interface ActiveTopicSession {
   id: string;
   topicTitle: string;
   relation: RelationTag;
   weight: TopicWeight;
   whenLabel?: string;
+  domain?: TopicDomain;
+  subFocus?: SubFocusAngle;
+  helpCount?: number;
   plannedLenses: LensType[];
   currentStepIndex: number;
   askedLens: LensType | null;
