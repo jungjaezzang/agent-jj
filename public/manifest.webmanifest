@@ -1,0 +1,20 @@
+{
+  "name": "정재비서 — 일상 속 빈틈없는 사고 파트너",
+  "short_name": "정재비서",
+  "description": "일상 일정과 고민을 카톡처럼 대화하며 빈틈없이 정리하는 스마트폰 사고 파트너",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F5F0",
+  "theme_color": "#F7F5F0",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
