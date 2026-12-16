@@ -51,7 +51,7 @@ export function ChatMessageList({
             {msg.role === 'assistant' ? (
               <div className="msg-assistant-line">
                 <img
-                  src="./icon-192.png"
+                  src="./icon-192.png?v=4"
                   alt="정재비서"
                   className="msg-avatar"
                   width={28}
@@ -106,7 +106,7 @@ export function ChatMessageList({
         <div className="msg-row assistant">
           <div className="msg-assistant-line">
             <img
-              src="./icon-192.png"
+              src="./icon-192.png?v=4"
               alt="정재비서"
               className="msg-avatar"
               width={28}

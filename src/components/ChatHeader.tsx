@@ -15,7 +15,7 @@ export function ChatHeader({
     <header className="chat-header">
       <div className="brand-block">
         <img
-          src="./icon-192.png"
+          src="./icon-192.png?v=4"
           alt="정재비서 강아지 캐릭터 로고"
           className="brand-logo"
           width={38}
