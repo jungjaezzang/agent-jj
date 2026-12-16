@@ -7,7 +7,8 @@ const CANDIDATE_MODELS = Array.from(
 );
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 25;
-const UPSTREAM_TIMEOUT_MS = 16_000;
+const UPSTREAM_TIMEOUT_MS = 8_500;
+const TOTAL_REQUEST_BUDGET_MS = 15_500;
 const MODEL_CACHE_TTL_MS = 5 * 60_000;
 
 let discoveredModelsCache: { expiresAt: number; models: string[] } | null = null;
@@ -285,23 +286,39 @@ async function discoverFallbackModels(apiKey: string): Promise<string[]> {
   }
 }
 
+function getFastThinkingLevel(model: string): 'minimal' | 'low' | null {
+  if (/flash-lite/i.test(model) || /gemini-3\.6-flash/i.test(model)) {
+    return 'minimal';
+  }
+  if (/gemini-4/i.test(model) || /gemini-3/i.test(model)) {
+    return 'low';
+  }
+  return null;
+}
+
 async function callGeminiModel(params: {
   apiKey: string;
   model: string;
   contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>;
+  thinkingLevel: 'minimal' | 'low' | null;
   useJsonMimeType: boolean;
+  timeoutMs: number;
 }): Promise<
   | { ok: true; data: Record<string, unknown> }
   | { ok: false; status: number; errorCode: string; detail: string }
 > {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  const effectiveTimeout = Math.max(2_500, Math.min(UPSTREAM_TIMEOUT_MS, params.timeoutMs));
+  const timer = setTimeout(() => controller.abort(), effectiveTimeout);
 
   const generationConfig: Record<string, unknown> = {
-    maxOutputTokens: 2048,
+    maxOutputTokens: 4096,
   };
   if (params.useJsonMimeType) {
     generationConfig.responseMimeType = 'application/json';
+  }
+  if (params.thinkingLevel) {
+    generationConfig.thinkingConfig = { thinkingLevel: params.thinkingLevel };
   }
 
   try {
@@ -395,6 +412,7 @@ export default {
           configured: apiKey.length > 0,
           model: PRIMARY_MODEL,
           candidates: CANDIDATE_MODELS,
+          thinkingPolicy: 'fast',
         },
         { headers: { 'Cache-Control': 'no-store' } }
       );
@@ -471,6 +489,9 @@ export default {
       },
     ];
 
+    const requestStartedAt = Date.now();
+    const remainingBudgetMs = () => TOTAL_REQUEST_BUDGET_MS - (Date.now() - requestStartedAt);
+
     const triedModels: Array<{ model: string; status: number; code: string }> = [];
     const triedSet = new Set<string>();
     let lastStatus = 502;
@@ -478,20 +499,29 @@ export default {
     let lastDetail = '';
 
     const attemptModel = async (model: string) => {
+      const budget = remainingBudgetMs();
+      if (budget < 2_500) {
+        return null;
+      }
+
       triedSet.add(model);
       let result = await callGeminiModel({
         apiKey,
         model,
         contents,
+        thinkingLevel: getFastThinkingLevel(model),
         useJsonMimeType: true,
+        timeoutMs: budget,
       });
 
-      if (!result.ok && result.status === 400) {
+      if (!result.ok && result.status === 400 && remainingBudgetMs() >= 3_000) {
         result = await callGeminiModel({
           apiKey,
           model,
           contents,
+          thinkingLevel: null,
           useJsonMimeType: false,
+          timeoutMs: remainingBudgetMs(),
         });
       }
 
@@ -507,6 +537,9 @@ export default {
     };
 
     for (const model of CANDIDATE_MODELS) {
+      if (remainingBudgetMs() < 2_500) {
+        break;
+      }
       const data = await attemptModel(model);
       if (data) {
         return Response.json(
@@ -519,11 +552,11 @@ export default {
       }
     }
 
-    if (lastStatus !== 401 && lastStatus !== 403) {
+    if (lastStatus !== 401 && lastStatus !== 403 && remainingBudgetMs() >= 4_000) {
       const discovered = await discoverFallbackModels(apiKey);
       let extraTries = 0;
       for (const model of discovered) {
-        if (triedSet.has(model)) continue;
+        if (triedSet.has(model) || remainingBudgetMs() < 2_500) break;
         extraTries += 1;
         if (extraTries > 4) break;
         const data = await attemptModel(model);

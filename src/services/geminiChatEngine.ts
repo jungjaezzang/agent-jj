@@ -117,6 +117,18 @@ function buildDedupedHistory(
   return recent;
 }
 
+function stripDuplicateLeadingHook(replyText: string, hookPhrase: string): string {
+  const trimmed = replyText.trim();
+  if (!hookPhrase || !trimmed.startsWith(hookPhrase)) {
+    return trimmed;
+  }
+  const remainder = trimmed
+    .slice(hookPhrase.length)
+    .replace(/^[\s,!~.:·-]+/, '')
+    .trim();
+  return remainder.length > 0 ? remainder : trimmed;
+}
+
 export function buildEngineOutputFromGeminiJson(
   parsed: GeminiJsonResponse,
   params: { userText: string; activeTopic: ActiveTopicSession | null }
@@ -226,7 +238,7 @@ export function buildEngineOutputFromGeminiJson(
       assistantMessage: {
         id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         role: 'assistant',
-        text: parsed.replyText.trim(),
+        text: stripDuplicateLeadingHook(parsed.replyText, '잘해씸니다!'),
         timestamp: now,
         lens: 'complete',
         hookPhrase: '잘해씸니다!',
@@ -245,6 +257,7 @@ export function buildEngineOutputFromGeminiJson(
   }
 
   const nextLens: LensType = isValidLens(parsed.lens) ? parsed.lens : 'variable';
+  const hookPhrase = LENS_META[nextLens].hookPhrase;
   const topicTitle =
     ongoingTopic?.topicTitle ||
     parsed.topicTitle?.trim() ||
@@ -275,10 +288,10 @@ export function buildEngineOutputFromGeminiJson(
     assistantMessage: {
       id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       role: 'assistant',
-      text: parsed.replyText.trim(),
+      text: stripDuplicateLeadingHook(parsed.replyText, hookPhrase),
       timestamp: now,
       lens: nextLens,
-      hookPhrase: LENS_META[nextLens].hookPhrase,
+      hookPhrase,
       quickReplies: quickReplies?.length ? quickReplies : ['여기서 정리 끝내기'],
       scheduleBadge,
       engineSource: 'gemini',

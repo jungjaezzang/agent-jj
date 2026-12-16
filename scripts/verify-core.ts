@@ -240,6 +240,28 @@ assert.equal(geminiComplete.newCard?.title, '엄마 환갑 식사 장소 결정'
 assert.ok(geminiComplete.newCard?.points.mitigation?.includes('알레르기'));
 assert.equal(geminiComplete.nextActiveTopic?.completed, true);
 
+// 13. Gemini mapper: strips duplicate leading catchphrase already shown in pill
+const geminiDupHook = buildEngineOutputFromGeminiJson(
+  {
+    replyText: '어떡하나여! 엄마 환갑이면 예산부터 정해보자.',
+    lens: 'variable',
+    topicTitle: '엄마 환갑 예산',
+    relation: 'family',
+    weight: 'medium',
+    capturedLens: null,
+    capturedNote: null,
+    schedule: null,
+    completeSummary: null,
+    quickReplies: ['10만원 안팎', '15만원 정도'],
+  },
+  { userText: '엄마 환갑 장소 고민돼', activeTopic: null }
+);
+assert.equal(geminiDupHook.assistantMessage.hookPhrase, '어떡하나여!');
+assert.equal(
+  geminiDupHook.assistantMessage.text,
+  '엄마 환갑이면 예산부터 정해보자.'
+);
+
 console.log('CORE_V2_VERIFICATION_PASSED');
 
 
