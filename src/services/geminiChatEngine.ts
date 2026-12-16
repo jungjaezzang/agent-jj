@@ -363,7 +363,7 @@ export async function testGeminiConnection(
       },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: '안녕, 한 단어로 "연결됨"이라고 답해줘.' }] }],
-        generationConfig: { maxOutputTokens: 24, temperature: 0.1 },
+        generationConfig: { maxOutputTokens: 24 },
       }),
     });
 
@@ -422,7 +422,6 @@ export async function runGeminiChatTurn(params: {
       ],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.65,
       },
     }),
   });

@@ -1,14 +1,21 @@
 const ENV_MODEL = process.env.GEMINI_MODEL?.trim() || '';
-const PRIMARY_MODEL = ENV_MODEL || 'gemini-4-hydrogen';
+const PRIMARY_MODEL = ENV_MODEL || 'gemini-3.5-flash-lite';
 const CANDIDATE_MODELS = Array.from(
   new Set(
-    [ENV_MODEL, 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter(Boolean)
+    [
+      ENV_MODEL,
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+      'gemini-3.6-flash',
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+    ].filter(Boolean)
   )
 );
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 25;
-const UPSTREAM_TIMEOUT_MS = 8_500;
-const TOTAL_REQUEST_BUDGET_MS = 15_500;
+const UPSTREAM_TIMEOUT_MS = 9_000;
+const TOTAL_REQUEST_BUDGET_MS = 16_000;
 const MODEL_CACHE_TTL_MS = 5 * 60_000;
 
 let discoveredModelsCache: { expiresAt: number; models: string[] } | null = null;
@@ -221,13 +228,14 @@ function parseGeminiJson(rawText: string): Record<string, unknown> | null {
 
 function scoreDiscoveredModel(modelId: string): number {
   let score = 0;
-  if (/hydrogen/i.test(modelId)) score += 100;
-  if (/flash-lite/i.test(modelId)) score += 80;
-  else if (/flash/i.test(modelId)) score += 60;
-  if (/gemini-4/i.test(modelId)) score += 40;
-  else if (/gemini-3\.8/i.test(modelId)) score += 30;
-  else if (/gemini-3\.5/i.test(modelId)) score += 20;
-  else if (/gemini-3/i.test(modelId)) score += 10;
+  if (/flash-lite/i.test(modelId)) score += 100;
+  else if (/3\.6-flash/i.test(modelId)) score += 80;
+  else if (/hydrogen/i.test(modelId)) score += 60;
+  else if (/flash/i.test(modelId)) score += 50;
+  if (/gemini-3\.5/i.test(modelId)) score += 25;
+  else if (/gemini-3\.1/i.test(modelId)) score += 20;
+  else if (/gemini-3\.6/i.test(modelId)) score += 15;
+  else if (/gemini-4/i.test(modelId)) score += 10;
   if (/pro/i.test(modelId)) score -= 30;
   if (/preview|exp/i.test(modelId)) score -= 15;
   return score;
@@ -286,12 +294,16 @@ async function discoverFallbackModels(apiKey: string): Promise<string[]> {
   }
 }
 
-function getFastThinkingLevel(model: string): 'minimal' | 'low' | null {
-  if (/flash-lite/i.test(model) || /gemini-3\.6-flash/i.test(model)) {
-    return 'minimal';
+function getFastThinkingLevel(model: string): 'MINIMAL' | 'LOW' | null {
+  // gemini-3.5-flash-lite and gemini-3.1-flash-lite already default to minimal thinking server-side
+  if (/flash-lite/i.test(model)) {
+    return null;
+  }
+  if (/gemini-3\.6-flash/i.test(model)) {
+    return 'MINIMAL';
   }
   if (/gemini-4/i.test(model) || /gemini-3/i.test(model)) {
-    return 'low';
+    return 'LOW';
   }
   return null;
 }
@@ -300,7 +312,7 @@ async function callGeminiModel(params: {
   apiKey: string;
   model: string;
   contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>;
-  thinkingLevel: 'minimal' | 'low' | null;
+  thinkingLevel: 'MINIMAL' | 'LOW' | null;
   useJsonMimeType: boolean;
   timeoutMs: number;
 }): Promise<
@@ -412,7 +424,7 @@ export default {
           configured: apiKey.length > 0,
           model: PRIMARY_MODEL,
           candidates: CANDIDATE_MODELS,
-          thinkingPolicy: 'fast',
+          thinkingPolicy: 'flash-lite-first',
         },
         { headers: { 'Cache-Control': 'no-store' } }
       );

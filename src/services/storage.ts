@@ -43,7 +43,7 @@ export function createInitialState(): AppState {
     settings: {
       brainMode: 'local',
       geminiApiKey: '',
-      geminiModel: 'gemini-4-hydrogen',
+      geminiModel: 'gemini-3.5-flash-lite',
     },
     lastUpdatedAt: new Date().toISOString(),
   };

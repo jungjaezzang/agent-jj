@@ -31,4 +31,4 @@ npm test
 
 * **필수 환경변수 (Vercel Project Settings → Environment Variables):**
   * `GEMINI_API_KEY`: Google AI Studio Gemini API 키 (서버리스 함수 `/api/chat` 전용, 클라이언트 노출 없음)
-  * `GEMINI_MODEL` *(선택, 기본값 `gemini-4-hydrogen`, 실패 시 `gemini-3.5-flash-lite` · `gemini-3.8-flash` 및 자동 탐색 폴백)*
+  * `GEMINI_MODEL` *(선택, 기본값 `gemini-3.5-flash-lite`, 실패 시 `gemini-3.1-flash-lite` · `gemini-3.6-flash` · `gemini-4-hydrogen` · `gemini-3.8-flash` 및 자동 탐색 폴백)*

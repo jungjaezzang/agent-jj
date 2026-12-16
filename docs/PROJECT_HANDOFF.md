@@ -135,7 +135,7 @@ git worktree remove --force /tmp/jj-ghp && rm -rf /tmp/jj-ghp
 ### [P0] 최우선 — 제품의 본질 완성 (자유 대화 지능 + 짧은 주소)
 1. **로컬 규칙 엔진(A안)의 천장 돌파 → Gemini API 프록시(B안) 연결**
    * **현황:** `localChatEngine.ts`가 9개 도메인·반론·항의까지 꽤 영리하게 대응하지만, 본질적으로 정규식·패턴 분기 구조입니다. 예를 들어 *"엄마 환갑을 한정식으로 할지 호텔 뷔페로 할지 고민인데 고모가 해산물을 못 드셔"* 같은 복합 문장에서는 핵심 조건(‘고모의 해산물 알레르기’)을 읽어 질문하지 못합니다.
-   * **조치:** **Vercel** 또는 **Cloudflare Pages + Workers**로 호스팅을 옮기고 서버리스 프록시(`/api/chat` 또는 `/api/gemini`) 뒤에 Gemini API 키(`gemini-4-hydrogen`)를 배치합니다.
+   * **조치:** **Vercel** 또는 **Cloudflare Pages + Workers**로 호스팅을 옮기고 서버리스 프록시(`/api/chat` 또는 `/api/gemini`) 뒤에 Gemini API 키(`gemini-3.5-flash-lite`, 500 RPD 무료 티어·최저 지연 기준, 자동 폴백 체인 포함)를 배치합니다.
    * **기대 효과:** ① `agent-jj.vercel.app` / `agent-jj.pages.dev` 짧은 주소 동시 해결 ② 지인에게 링크만 보내도 API 키 입력 없이 전원이 진짜 AI 비서 사용 ③ API 키 브라우저 노출 원천 차단.
 2. **`geminiChatEngine.ts` 가드레일 동기화**
    * **현황:** 현재 `geminiChatEngine.ts`는 클라이언트 직접 API 키 호출 방식(`generativelanguage.googleapis.com`)만 구현되어 있으며, 최근 로컬 엔진에 추가한 최신 규칙(단독 인사 시 카드/일정 미생성, `"준비중/뭐부터"` 가짜 일정 금지, 반론 존중)이 시스템 프롬프트에 아직 보강되지 않았습니다.
