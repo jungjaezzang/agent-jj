@@ -3,7 +3,7 @@
 일상 일정과 머릿속 고민을 카톡처럼 말로 던지면, 고민 무게(1~4턴)에 맞춰 **변수 통제 · 복합 장점 · 단점 대책 · 상대 시점 · 시간축**의 빈틈을 짚어주는 모바일 사고 파트너입니다.
 
 * **모바일 앱 바로 열기 (GitHub Pages):** https://jungjaezzang.github.io/agent-jj/
-* **문서:** [작업설계서 v2](docs/WORK_SPEC_v2.md)
+* **문서:** [작업설계서 v2](docs/WORK_SPEC_v2.md) · [진행현황 · 전문가 점검 · 인수인계서](docs/PROJECT_HANDOFF.md) · [AI 에이전트 작업 규칙](AGENTS.md)
 
 ---
 
