@@ -16,7 +16,7 @@
 | **GitHub 저장소 (Public)** | `https://github.com/jungjaezzang/agent-jj` | `main`(소스) / `gh-pages`(정적 배포 산출물) |
 | **실배포 URL (모바일 PWA)** | `https://jungjaezzang.github.io/agent-jj/` | 추후 Vercel/Cloudflare 전환 예정 |
 | **브랜드 로고** | **시안 A** (딥 틸 `#1E3A3A` 배경 + 동글동글 허니옐로우·브라운 시바/코기 + 둥근 안경 + 주황 `#D96B27` 보타이) | `public/icon-512.png`, `icon-192.png`, `apple-touch-icon.png`, `favicon-64.png` + `?v=4` |
-| **서비스 워커 캐시** | `agent-jj-v4` (네트워크 우선 전략) | `public/sw.js` |
+| **서비스 워커 캐시** | `agent-jj-v5` (네트워크 우선 전략) | `public/sw.js` |
 | **로컬 스토리지 키** | `agent_jj_v2` (`AppState v2`) | `src/services/storage.ts` |
 
 ### 1.1 핵심 기획 의도
@@ -51,6 +51,7 @@
 | **Step 3. 브랜드 & 실배포** | `정재비서` / `Agent JJ` 확정, GitHub Public 저장소 개설 및 `gh-pages` 배포, QR 코드 및 아이폰 PWA 설치 안내 | 완료 | `89223ea` (`gh-pages`) |
 | **Step 4-A. 실사용 피드백 (대화 지능)** | 해외여행·반론·항의 대화 로그 분석 후 ① 9개 일상 도메인 + `해외여행` 전용 순서 가이드 ② `"준비중/뭐부터/오늘만 할인"` 가짜 `"오늘 체크"` 일정 오탐 차단 ③ `"~부터 정해야되는거아냐?"` 반론 수용 ④ `"못알아듣니?"` 항의 방어 + 솔직한 사과/선택 칩 ⑤ 단독 `"안녕"` 가드 구현 | 완료 | `a7ad776` (`main`) |
 | **Step 4-B. 로고 확정 & 캐시 갱신** | 1차 강아지 로고(“느끼·진지함”) 반려 후 귀여운 시안 A/B/C/D 검토 → 최종 **시안 A**(딥 틸·플랫 시바/코기) 채택, 4종 PNG 추출 및 `sw.js` `v4` / `?v=4` 캐시 무효화 배포 | 완료 | `9ddb601` (`main`), `0b01425` (`gh-pages`) |
+| **Step 5. 공유 안전장치 & 카톡 미리보기** | 서랍 `대화 기록 초기화` 2단계 확인 UI, 카톡 Open Graph 메타태그, `npm test` 스크립트 정식 등록, 미사용 템플릿 에셋 정리, `sw.js` `v5` 배포 | 완료 | Step 5 배포 커밋 |
 
 ### 최근 검증 확인 내역
 * `npx tsc --noEmit` / `npm run build` / `npm run lint`(`oxlint`) — **오류 0건, 경고 0건**.
@@ -75,7 +76,7 @@ agent-jj/
 │   ├── favicon-64.png              # 64x64 파비콘 (시안 A)
 │   ├── icon-192.png / icon-512.png # PWA 매니페스트 및 앱 내부 아바타 (시안 A)
 │   ├── manifest.webmanifest        # PWA 메타데이터 (`?v=4`)
-│   └── sw.js                       # `agent-jj-v4` 네트워크 우선 서비스 워커
+│   └── sw.js                       # `agent-jj-v5` 네트워크 우선 서비스 워커
 ├── scripts/
 │   └── verify-core.ts              # 로컬 대화 엔진·일정 추출·카드 포맷 회귀 테스트
 └── src/
@@ -108,9 +109,8 @@ npm run dev
 # 2. 타입체크 + 프로덕션 빌드 + 린트 (필수 게이트)
 npx tsc --noEmit && npm run build && npm run lint
 
-# 3. 핵심 대화 엔진 회귀 테스트 실행 (Vite 8 내장 rolldown 활용)
-./node_modules/.bin/rolldown scripts/verify-core.ts --platform=node --format=esm --file /tmp/verify-core.mjs \
-  && node /tmp/verify-core.mjs && rm -f /tmp/verify-core.mjs
+# 3. 핵심 대화 엔진 회귀 테스트 실행
+npm test
 
 # 4. GitHub Pages 배포 (dist 산출물을 gh-pages 브랜치에 반영)
 git fetch origin gh-pages && rm -rf /tmp/jj-ghp
@@ -160,16 +160,15 @@ git worktree remove --force /tmp/jj-ghp && rm -rf /tmp/jj-ghp
 
 ## 5. 다음으로 해야 할 일 (단계별 실행 체크리스트)
 
-아래 **Step 5 → Step 6 → Step 7** 순서대로 진행하면 시행착오 없이 완성형 제품으로 이어집니다. 작업을 끝낸 에이전트는 완료한 항목을 `[x]`로 표시해 주세요.
+아래 **Step 5 → Step 6** 순서로 **1차 완성(v1.0)** 을 마무리합니다. *(Step 7은 사용자 결정에 따라 추후 선택 보류.)*
 
-### Step 5. 지인 공유 전 안전장치 & 카톡 미리보기 마감 *(AI 단독 작업 가능 · 약 15분)*
-* [ ] **오터치 초기화 방어 (`src/components/DrawerSheet.tsx`):** `대화 기록 초기화` 클릭 시 1회 탭으로 즉시 삭제되지 않도록 인라인 2단계 확인(`"정말 다 지울까? [취소] [삭제]"`) 추가
-* [ ] **카카오톡 공유 썸네일 카드 (`index.html`):** `og:title`, `og:description`, `og:image`(`https://jungjaezzang.github.io/agent-jj/icon-512.png?v=4`), `og:url` 메타태그 추가
-* [ ] **테스트 표준화 & 잔여 에셋 정리 (`package.json`, `src/assets/`):** `npm test` 스크립트에 `verify-core.ts` 등록 + Vite 초기 템플릿 미사용 파일(`hero.png`, `react.svg`, `vite.svg`) 제거
-* [ ] **배포 & 캐시 갱신:** 서비스 워커 `agent-jj-v5` 업데이트 후 `main` · `gh-pages` 배포
-* **Done 기준:** 카톡 링크 미리보기에 시안 A 강아지 카드가 정상 표시되고, 초기화 2단계 확인 동작 및 `npm test` · `npm run build` · `npm run lint`가 통과할 것
+### Step 5. 지인 공유 전 안전장치 & 카톡 미리보기 마감 *(완료)*
+* [x] **오터치 초기화 방어 (`src/components/DrawerSheet.tsx`):** `대화 기록 초기화` 클릭 시 1회 탭으로 즉시 삭제되지 않도록 인라인 2단계 확인(`"정말 다 지울까? [취소] [삭제]"`) 추가
+* [x] **카카오톡 공유 썸네일 카드 (`index.html`):** `og:title`, `og:description`, `og:image`(`https://jungjaezzang.github.io/agent-jj/icon-512.png?v=4`), `og:url` 메타태그 추가
+* [x] **테스트 표준화 & 잔여 에셋 정리 (`package.json`, `src/assets/`):** `npm test` 스크립트에 `verify-core.ts` 등록 + Vite 초기 템플릿 미사용 파일(`hero.png`, `react.svg`, `vite.svg`) 제거
+* [x] **배포 & 캐시 갱신:** 서비스 워커 `agent-jj-v5` 업데이트 후 `main` · `gh-pages` 배포
 
-### Step 6. 핵심 업그레이드 — Gemini AI(B안) + 짧은 도메인 전환 *(사용자 3분 + AI 구현)*
+### Step 6. `1차 완성(v1.0) 최종 단계` — Gemini AI(B안) + 짧은 도메인 전환 *(사용자 3분 + AI 구현)*
 * **사용자가 먼저 할 일 (약 3분)**
   * [ ] Google AI Studio(`https://aistudio.google.com/apikey`)에서 무료 `GEMINI_API_KEY` 발급
   * [ ] Vercel(`https://vercel.com`) 또는 Cloudflare Pages(`https://pages.cloudflare.com`)에서 GitHub `jungjaezzang/agent-jj` 연결해 짧은 주소(`agent-jj.vercel.app` 등) 배포
@@ -179,13 +178,10 @@ git worktree remove --force /tmp/jj-ghp && rm -rf /tmp/jj-ghp
   * [ ] `src/services/geminiChatEngine.ts`를 프록시 호출 구조로 전환하고, 최신 가드레일(단독 `"안녕"` 카드 미생성, `"준비중/뭐부터"` 가짜 일정 금지, 반론 존중, 친근한 반말 + 지정 6개 시그니처 문구 엄수)을 `SYSTEM_PROMPT`에 반영
   * [ ] `src/services/chatEngine.ts` 기본 라우팅을 프록시 우선 + 오프라인 폴백 하이브리드로 전환
   * [ ] 복합 실제 대화 5종(해외여행·가족행사·이직·연애·소비) QA 통과 및 새 짧은 주소용 QR 코드 재발급
-* **Done 기준:** 짧은 주소에서 어떤 자유 주제를 던져도 정재비서 톤 그대로 1~4턴 빈틈 정리 성공, 지인에게 링크만 공유해도 가입·API 키 입력 없이 즉시 AI 비서 사용 가능
+* **Done 기준 (1차 완성 목표):** 짧은 주소에서 어떤 자유 주제를 던져도 정재비서 톤 그대로 1~4턴 빈틈 정리 성공, 지인에게 링크만 공유해도 가입·API 키 입력 없이 즉시 AI 비서 사용 가능
 
-### Step 7. 지인 베타 테스트 & 장기 사용성 다듬기 *(실사용 피드백 반영)*
-* [ ] 친구·연인·가족·동료 3~5명에게 링크 공유 후 3~7일 실사용 피드백 수집
-* [ ] `+ 새 대화` 시 메시지 무한 누적 완화 (`App.tsx` / `storage.ts` — 최근 세션 N개 유지 또는 세션 분리)
-* [ ] 서랍 내 일정의 초경량 수정·정렬 검토 (입력 폼 피로감 없이) 및 실대화 로그 기반 프롬프트 미세 튜닝
-* **Done 기준:** 실사용 피드백 1차 반영 완료, 장기 사용 시에도 속도 저하나 피로감 없이 유지
+### Step 7. 선택 보류 *(사용자 확정: Step 6까지를 1차 완성으로 기준 설정)*
+* 추후 필요 시에만 검토: 지인 실사용 피드백 튜닝, `+ 새 대화` 메시지 세션 분리, 초경량 일정 직접 수정/정렬
 
 ---
 
@@ -207,6 +203,6 @@ npm run dev
 먼저 저장소의 AGENTS.md, docs/PROJECT_HANDOFF.md, docs/WORK_SPEC_v2.md를 읽고
 확정된 컨셉, 톤앤매너(일반 반말 + 지정 6개 시그니처 문구만 사용), 의도적 제외 항목,
 현재 기술 구조를 정확히 파악해.
-파악이 끝나면 docs/PROJECT_HANDOFF.md의 5장(다음으로 해야 할 일) 체크리스트 중
-[Step 5부터 진행해줘 / Step 6(Vercel+Gemini B안 연결)부터 진행해줘]를 순서대로 진행해 줘.
+파악이 끝나면 docs/PROJECT_HANDOFF.md의 5장(다음으로 해야 할 일)에 있는
+Step 6(Vercel+Gemini B안 연결 · 1차 완성 목표)을 순서대로 진행해 줘.
 ```

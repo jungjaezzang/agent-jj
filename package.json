@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "rolldown scripts/verify-core.ts --platform=node --format=esm --file node_modules/.cache/verify-core.mjs && node node_modules/.cache/verify-core.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

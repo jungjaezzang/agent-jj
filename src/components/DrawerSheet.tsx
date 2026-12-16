@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { SummaryCardBubble } from './SummaryCardBubble';
 import { LENS_META, LENS_ORDER, RELATION_META } from '../types';
 import type { AppState } from '../types';
@@ -23,7 +24,14 @@ export function DrawerSheet({
   onResetAll,
   onToast,
 }: DrawerSheetProps) {
+  const [confirmingReset, setConfirmingReset] = useState(false);
+
   if (!open) return null;
+
+  const handleClose = () => {
+    setConfirmingReset(false);
+    onClose();
+  };
 
   const totalLensChecks = LENS_ORDER.reduce(
     (sum, l) => sum + (state.lensCounts[l] ?? 0),
@@ -67,7 +75,7 @@ export function DrawerSheet({
       aria-modal="true"
       aria-labelledby="drawer-heading"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleClose();
       }}
     >
       <div className="drawer-panel">
@@ -79,7 +87,7 @@ export function DrawerSheet({
             type="button"
             id="btn-drawer-close"
             className="close-btn"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="서랍 닫기"
           >
             ✕
@@ -182,15 +190,42 @@ export function DrawerSheet({
             💬 카카오톡으로 공유하기
           </button>
 
-          <button
-            type="button"
-            id="btn-reset-all"
-            className="text-action-btn"
-            style={{ alignSelf: 'center', color: 'var(--danger)', padding: '6px 10px' }}
-            onClick={onResetAll}
-          >
-            대화 기록 초기화
-          </button>
+          {!confirmingReset ? (
+            <button
+              type="button"
+              id="btn-reset-all"
+              className="text-action-btn"
+              style={{ alignSelf: 'center', color: 'var(--danger)', padding: '6px 10px' }}
+              onClick={() => setConfirmingReset(true)}
+            >
+              대화 기록 초기화
+            </button>
+          ) : (
+            <div className="reset-confirm-box" role="alert">
+              <p className="reset-confirm-text">대화·일정·정리 카드를 전부 지울까?</p>
+              <div className="reset-confirm-actions">
+                <button
+                  type="button"
+                  id="btn-reset-cancel"
+                  className="reset-cancel-btn"
+                  onClick={() => setConfirmingReset(false)}
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  id="btn-reset-confirm"
+                  className="reset-confirm-btn"
+                  onClick={() => {
+                    setConfirmingReset(false);
+                    onResetAll();
+                  }}
+                >
+                  전부 삭제
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
