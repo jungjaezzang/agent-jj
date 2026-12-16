@@ -158,9 +158,40 @@ git worktree remove --force /tmp/jj-ghp && rm -rf /tmp/jj-ghp
 
 ---
 
-## 5. 다른 PC · 다른 AI에서 즉시 이어서 작업하는 방법
+## 5. 다음으로 해야 할 일 (단계별 실행 체크리스트)
 
-### 5.1 다른 PC에서 이어받기
+아래 **Step 5 → Step 6 → Step 7** 순서대로 진행하면 시행착오 없이 완성형 제품으로 이어집니다. 작업을 끝낸 에이전트는 완료한 항목을 `[x]`로 표시해 주세요.
+
+### Step 5. 지인 공유 전 안전장치 & 카톡 미리보기 마감 *(AI 단독 작업 가능 · 약 15분)*
+* [ ] **오터치 초기화 방어 (`src/components/DrawerSheet.tsx`):** `대화 기록 초기화` 클릭 시 1회 탭으로 즉시 삭제되지 않도록 인라인 2단계 확인(`"정말 다 지울까? [취소] [삭제]"`) 추가
+* [ ] **카카오톡 공유 썸네일 카드 (`index.html`):** `og:title`, `og:description`, `og:image`(`https://jungjaezzang.github.io/agent-jj/icon-512.png?v=4`), `og:url` 메타태그 추가
+* [ ] **테스트 표준화 & 잔여 에셋 정리 (`package.json`, `src/assets/`):** `npm test` 스크립트에 `verify-core.ts` 등록 + Vite 초기 템플릿 미사용 파일(`hero.png`, `react.svg`, `vite.svg`) 제거
+* [ ] **배포 & 캐시 갱신:** 서비스 워커 `agent-jj-v5` 업데이트 후 `main` · `gh-pages` 배포
+* **Done 기준:** 카톡 링크 미리보기에 시안 A 강아지 카드가 정상 표시되고, 초기화 2단계 확인 동작 및 `npm test` · `npm run build` · `npm run lint`가 통과할 것
+
+### Step 6. 핵심 업그레이드 — Gemini AI(B안) + 짧은 도메인 전환 *(사용자 3분 + AI 구현)*
+* **사용자가 먼저 할 일 (약 3분)**
+  * [ ] Google AI Studio(`https://aistudio.google.com/apikey`)에서 무료 `GEMINI_API_KEY` 발급
+  * [ ] Vercel(`https://vercel.com`) 또는 Cloudflare Pages(`https://pages.cloudflare.com`)에서 GitHub `jungjaezzang/agent-jj` 연결해 짧은 주소(`agent-jj.vercel.app` 등) 배포
+  * [ ] 배포 플랫폼 환경변수(Environment Variables)에 `GEMINI_API_KEY` 등록 *(클라이언트 코드에 키 직접 삽입 금지)*
+* **AI가 구현할 일**
+  * [ ] 서버리스 프록시(`/api/chat`) 구현 (API 키 서버 은닉 + 호출량/입력 길이 가드 + 장애 시 로컬 엔진 자동 폴백)
+  * [ ] `src/services/geminiChatEngine.ts`를 프록시 호출 구조로 전환하고, 최신 가드레일(단독 `"안녕"` 카드 미생성, `"준비중/뭐부터"` 가짜 일정 금지, 반론 존중, 친근한 반말 + 지정 6개 시그니처 문구 엄수)을 `SYSTEM_PROMPT`에 반영
+  * [ ] `src/services/chatEngine.ts` 기본 라우팅을 프록시 우선 + 오프라인 폴백 하이브리드로 전환
+  * [ ] 복합 실제 대화 5종(해외여행·가족행사·이직·연애·소비) QA 통과 및 새 짧은 주소용 QR 코드 재발급
+* **Done 기준:** 짧은 주소에서 어떤 자유 주제를 던져도 정재비서 톤 그대로 1~4턴 빈틈 정리 성공, 지인에게 링크만 공유해도 가입·API 키 입력 없이 즉시 AI 비서 사용 가능
+
+### Step 7. 지인 베타 테스트 & 장기 사용성 다듬기 *(실사용 피드백 반영)*
+* [ ] 친구·연인·가족·동료 3~5명에게 링크 공유 후 3~7일 실사용 피드백 수집
+* [ ] `+ 새 대화` 시 메시지 무한 누적 완화 (`App.tsx` / `storage.ts` — 최근 세션 N개 유지 또는 세션 분리)
+* [ ] 서랍 내 일정의 초경량 수정·정렬 검토 (입력 폼 피로감 없이) 및 실대화 로그 기반 프롬프트 미세 튜닝
+* **Done 기준:** 실사용 피드백 1차 반영 완료, 장기 사용 시에도 속도 저하나 피로감 없이 유지
+
+---
+
+## 6. 다른 PC · 다른 AI에서 즉시 이어서 작업하는 방법
+
+### 6.1 다른 PC에서 이어받기
 ```bash
 git clone https://github.com/jungjaezzang/agent-jj.git
 cd agent-jj
@@ -168,7 +199,7 @@ npm install
 npm run dev
 ```
 
-### 5.2 다른 AI에게 그대로 붙여넣는 표준 인수인계 프롬프트
+### 6.2 다른 AI에게 그대로 붙여넣는 표준 인수인계 프롬프트
 새 환경(Cursor, Claude Code, ChatGPT, 새 Antigravity 세션 등)을 열었을 때 아래 블록을 그대로 붙여넣으면 즉시 작업이 연결됩니다.
 
 ```text
@@ -176,5 +207,6 @@ npm run dev
 먼저 저장소의 AGENTS.md, docs/PROJECT_HANDOFF.md, docs/WORK_SPEC_v2.md를 읽고
 확정된 컨셉, 톤앤매너(일반 반말 + 지정 6개 시그니처 문구만 사용), 의도적 제외 항목,
 현재 기술 구조를 정확히 파악해.
-파악이 끝나면 [여기에 다음 작업 지시: 예) P1 개선사항 3가지부터 진행해줘 / Vercel+Gemini 프록시 B안 연결 도와줘]를 진행해 줘.
+파악이 끝나면 docs/PROJECT_HANDOFF.md의 5장(다음으로 해야 할 일) 체크리스트 중
+[Step 5부터 진행해줘 / Step 6(Vercel+Gemini B안 연결)부터 진행해줘]를 순서대로 진행해 줘.
 ```
