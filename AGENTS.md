@@ -3,7 +3,7 @@
 이 저장소를 여는 모든 AI 코딩 에이전트는 작업 시작 전 아래 문서를 **필수로 먼저 읽고** 규칙을 준수하세요.
 
 1. **`docs/PROJECT_HANDOFF.md`** — 현재 진행 현황, 30년 차 전문가 점검(P0/P1/P2 개선사항), 배포·테스트 명령, 다른 PC/AI 인수인계 기준
-   * **Step 5 완료**, 다음은 **Step 6(1차 완성 v1.0 목표 — Vercel/Cloudflare + Gemini AI 프록시 B안)** 입니다. (Step 7은 사용자 확정 보류.) 작업 완료 시 5장 체크박스를 `[x]`로 갱신하세요.
+   * **Step 6 완료 (1차 완성 v1.0 — Vercel 짧은 주소 + `/api/chat` Gemini AI 연결 완료)**. (Step 7은 사용자 확정 보류.)
 2. **`docs/WORK_SPEC_v2.md`** — 대화형 UX 제품 설계 및 5가지 사고 렌즈 규칙
 
 ---
@@ -12,7 +12,7 @@
 
 1. **브랜드 & 배포 기준**
    * 한국어 앱 제목: **정재비서** / 영문·저장소명: **Agent JJ** (`agent-jj`)
-   * GitHub: `jungjaezzang/agent-jj` (`main` 소스, `gh-pages` 배포 → `https://jungjaezzang.github.io/agent-jj/`)
+   * GitHub: `jungjaezzang/agent-jj` (`main` 소스 → Vercel 자동 배포 `https://agent-jj.vercel.app` + GitHub Pages 미러 `https://jungjaezzang.github.io/agent-jj/`)
    * 로고: **시안 A** (`public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon-64.png`, `?v=4` 캐시 무효화 유지)
 2. **톤앤매너 (엄격 준수)**
    * 앱 내 모든 일반 문구는 친근한 **반말** (`~해`, `~야`, `~지`, `~할까?`)만 사용합니다. 존댓말(`~해요`, `~세요`, `~습니다`)과 무분별한 `~여/~져` 종결을 금지합니다.
@@ -23,5 +23,6 @@
 4. **필수 검증 게이트 (수정 후 반드시 통과)**
    * `npx tsc --noEmit && npm run build && npm run lint` (`0 warnings`, `0 errors`)
    * `npm test` (`CORE_V2_VERIFICATION_PASSED`)
-5. **Service Worker 캐시 주의**
-   * `public/` 정적 자산이나 주요 UI를 바꾸고 재배포할 때는 `public/sw.js`의 `CACHE_NAME` 버전을 올리고 아이콘 쿼리(`?v=N`)를 함께 갱신하세요.
+5. **Service Worker & API 프록시 주의**
+   * `public/sw.js`(`agent-jj-v6`)는 `/api/*` 경로를 절대 가로채지 않아야 하며, 정적 자산·주요 UI 변경 시 `CACHE_NAME` 버전을 올리세요.
+   * `GEMINI_API_KEY`는 절대 클라이언트 번들에 넣지 말고 Vercel 환경변수로만 관리하세요.

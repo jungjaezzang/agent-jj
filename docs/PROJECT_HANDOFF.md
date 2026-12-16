@@ -13,10 +13,11 @@
 | **한국어 앱 제목** | **정재비서** | 초기 작업명 `빈틈제로` → `비서정재` → 최종 `정재비서` 확정 |
 | **영문명 / 폴더 / 저장소** | **Agent JJ** / **`agent-jj`** | |
 | **전용 작업 폴더** | `/home/antigravity/agent-jj` | 프로젝트 외 폴더와 혼합 금지 |
-| **GitHub 저장소 (Public)** | `https://github.com/jungjaezzang/agent-jj` | `main`(소스) / `gh-pages`(정적 배포 산출물) |
-| **실배포 URL (모바일 PWA)** | `https://jungjaezzang.github.io/agent-jj/` | 추후 Vercel/Cloudflare 전환 예정 |
+| **GitHub 저장소 (Public)** | `https://github.com/jungjaezzang/agent-jj` | `main`(소스·Vercel 자동배포) / `gh-pages`(정적 미러) |
+| **실배포 URL (기본 · Vercel)** | `https://agent-jj.vercel.app` | `/api/chat` Gemini AI 프록시 포함 (**1차 완성 v1.0**) |
+| **정적 백업 URL (GitHub Pages)** | `https://jungjaezzang.github.io/agent-jj/` | 로컬 엔진 전용 정적 미러 |
 | **브랜드 로고** | **시안 A** (딥 틸 `#1E3A3A` 배경 + 동글동글 허니옐로우·브라운 시바/코기 + 둥근 안경 + 주황 `#D96B27` 보타이) | `public/icon-512.png`, `icon-192.png`, `apple-touch-icon.png`, `favicon-64.png` + `?v=4` |
-| **서비스 워커 캐시** | `agent-jj-v5` (네트워크 우선 전략) | `public/sw.js` |
+| **서비스 워커 캐시** | `agent-jj-v6` (`/api/*` 우회 + 네트워크 우선) | `public/sw.js` |
 | **로컬 스토리지 키** | `agent_jj_v2` (`AppState v2`) | `src/services/storage.ts` |
 
 ### 1.1 핵심 기획 의도
@@ -51,12 +52,13 @@
 | **Step 3. 브랜드 & 실배포** | `정재비서` / `Agent JJ` 확정, GitHub Public 저장소 개설 및 `gh-pages` 배포, QR 코드 및 아이폰 PWA 설치 안내 | 완료 | `89223ea` (`gh-pages`) |
 | **Step 4-A. 실사용 피드백 (대화 지능)** | 해외여행·반론·항의 대화 로그 분석 후 ① 9개 일상 도메인 + `해외여행` 전용 순서 가이드 ② `"준비중/뭐부터/오늘만 할인"` 가짜 `"오늘 체크"` 일정 오탐 차단 ③ `"~부터 정해야되는거아냐?"` 반론 수용 ④ `"못알아듣니?"` 항의 방어 + 솔직한 사과/선택 칩 ⑤ 단독 `"안녕"` 가드 구현 | 완료 | `a7ad776` (`main`) |
 | **Step 4-B. 로고 확정 & 캐시 갱신** | 1차 강아지 로고(“느끼·진지함”) 반려 후 귀여운 시안 A/B/C/D 검토 → 최종 **시안 A**(딥 틸·플랫 시바/코기) 채택, 4종 PNG 추출 및 `sw.js` `v4` / `?v=4` 캐시 무효화 배포 | 완료 | `9ddb601` (`main`), `0b01425` (`gh-pages`) |
-| **Step 5. 공유 안전장치 & 카톡 미리보기** | 서랍 `대화 기록 초기화` 2단계 확인 UI, 카톡 Open Graph 메타태그, `npm test` 스크립트 정식 등록, 미사용 템플릿 에셋 정리, `sw.js` `v5` 배포 | 완료 | Step 5 배포 커밋 |
+| **Step 5. 공유 안전장치 & 카톡 미리보기** | 서랍 `대화 기록 초기화` 2단계 확인 UI, 카톡 Open Graph 메타태그, `npm test` 스크립트 정식 등록, 미사용 템플릿 에셋 정리, `sw.js` `v5` 배포 | 완료 | `541c37f` (`main`), `0b3f92e` (`gh-pages`) |
+| **Step 6. 1차 완성(v1.0) — Gemini AI & 짧은 주소** | Vercel(`https://agent-jj.vercel.app`) 연결, 서버리스 프록시 `api/chat.ts` 구축(`GEMINI_API_KEY` 보호 + 속도제한 + 폴백), 프록시 우선 하이브리드 라우팅 & 가드레일 동기화, `sw.js` `v6` 배포 | 완료 | Step 6 (v1.0) 배포 커밋 |
 
 ### 최근 검증 확인 내역
 * `npx tsc --noEmit` / `npm run build` / `npm run lint`(`oxlint`) — **오류 0건, 경고 0건**.
-* 핵심 엔진 회귀 테스트 (`scripts/verify-core.ts`) — **9종 시나리오 전체 통과** (`CORE_V2_VERIFICATION_PASSED`).
-* 실배포 주소(`https://jungjaezzang.github.io/agent-jj/`) 모바일 뷰포트(`390×844`) 브라우저 실테스트 — HTTP 200, 콘솔/페이지 에러 0건, 가로 스크롤 0, 헤더(38×38) 및 말풍선(28×28) 시안 A 로고 렌더링 및 3턴 대화 흐름 검증 완료.
+* 핵심 엔진·Gemini 매퍼 회귀 테스트 (`npm test` / `scripts/verify-core.ts`) — **12종 시나리오 전체 통과** (`CORE_V2_VERIFICATION_PASSED`).
+* 실배포 주소(`https://agent-jj.vercel.app`) 라이브 `/api/chat` Gemini 응답 확인 + 모바일 뷰포트(`390×844`) 3턴 복합 대화 QA 검증 완료.
 
 ---
 
@@ -66,7 +68,9 @@
 ```
 agent-jj/
 ├── AGENTS.md                       # 모든 AI 에이전트용 핵심 작업 규칙 요약
-├── README.md                       # 저장소 개요 및 실행·짧은 주소 안내
+├── README.md                       # 저장소 개요 및 실행·Vercel 배포 안내
+├── api/
+│   └── chat.ts                     # Vercel 서버리스 Gemini AI 프록시 (`GET` 헬스체크 / `POST` 대화)
 ├── docs/
 │   ├── PROJECT_HANDOFF.md          # (현재 문서) 진행현황 · 전문가 감사 · 인수인계서
 │   ├── WORK_SPEC_v2.md             # 대화형 v2 제품 작업설계서
@@ -76,17 +80,17 @@ agent-jj/
 │   ├── favicon-64.png              # 64x64 파비콘 (시안 A)
 │   ├── icon-192.png / icon-512.png # PWA 매니페스트 및 앱 내부 아바타 (시안 A)
 │   ├── manifest.webmanifest        # PWA 메타데이터 (`?v=4`)
-│   └── sw.js                       # `agent-jj-v5` 네트워크 우선 서비스 워커
+│   └── sw.js                       # `agent-jj-v6` (`/api/*` 우회 + 네트워크 우선)
 ├── scripts/
-│   └── verify-core.ts              # 로컬 대화 엔진·일정 추출·카드 포맷 회귀 테스트
+│   └── verify-core.ts              # 로컬 대화 엔진·Gemini 매퍼 회귀 테스트
 └── src/
     ├── App.tsx                     # 상태 조율, 새 대화, 메시지 전송, 서랍 연동
     ├── types/index.ts              # `AppState`, `LensType`, `TopicDomain`, 6개 훅 메타
     ├── data/nudgeLibrary.ts        # 9개 도메인 분류기, 시작 가이드, 상황별 질문/빠른 답장 칩
     ├── services/
-    │   ├── chatEngine.ts           # 하이브리드 라우터 (`local` vs `gemini`)
-    │   ├── localChatEngine.ts      # A안: 인사·일정·무게·반론·항의·보류 의도 처리 엔진
-    │   ├── geminiChatEngine.ts     # B안: Gemini REST 직접 호출 어댑터 (추후 프록시 연동 대상)
+    │   ├── chatEngine.ts           # 하이브리드 라우터 (`Vercel /api/chat 우선` + `로컬 폴백`)
+    │   ├── localChatEngine.ts      # A안: 오프라인·폴백용 스마트 로컬 엔진
+    │   ├── geminiChatEngine.ts     # B안: 프록시 호출 + JSON 매퍼 + 직접 호출 호환 어댑터
     │   ├── storage.ts              # `localStorage('agent_jj_v2')` + 메모리 폴백
     │   └── cardExporter.ts         # 카톡용 텍스트 포맷 복사 + 2x HiDPI Canvas PNG 저장
     ├── components/
@@ -95,7 +99,7 @@ agent-jj/
     │   ├── ChatMessageList.tsx     # 말풍선, 시안 A 미니 아바타, 빠른 답장 칩, 요약 카드
     │   ├── SummaryCardBubble.tsx   # 대화 내/서랍 공용 정리 카드 + 카톡 복사/이미지 저장
     │   ├── ChatComposer.tsx        # 자동 높이 조절 입력창 + 전송 버튼
-    │   ├── DrawerSheet.tsx         # 1탭 통합 서랍 (일정, 카드, 최근 시야, 카톡 공유, 초기화)
+    │   ├── DrawerSheet.tsx         # 1탭 통합 서랍 (일정, 카드, 최근 시야, 카톡 공유, 2단계 초기화)
     │   └── Toast.tsx               # 상단 알림 토스트
     └── styles/tokens.css & index.css
 ```
@@ -168,17 +172,16 @@ git worktree remove --force /tmp/jj-ghp && rm -rf /tmp/jj-ghp
 * [x] **테스트 표준화 & 잔여 에셋 정리 (`package.json`, `src/assets/`):** `npm test` 스크립트에 `verify-core.ts` 등록 + Vite 초기 템플릿 미사용 파일(`hero.png`, `react.svg`, `vite.svg`) 제거
 * [x] **배포 & 캐시 갱신:** 서비스 워커 `agent-jj-v5` 업데이트 후 `main` · `gh-pages` 배포
 
-### Step 6. `1차 완성(v1.0) 최종 단계` — Gemini AI(B안) + 짧은 도메인 전환 *(사용자 3분 + AI 구현)*
-* **사용자가 먼저 할 일 (약 3분)**
-  * [ ] Google AI Studio(`https://aistudio.google.com/apikey`)에서 무료 `GEMINI_API_KEY` 발급
-  * [ ] Vercel(`https://vercel.com`) 또는 Cloudflare Pages(`https://pages.cloudflare.com`)에서 GitHub `jungjaezzang/agent-jj` 연결해 짧은 주소(`agent-jj.vercel.app` 등) 배포
-  * [ ] 배포 플랫폼 환경변수(Environment Variables)에 `GEMINI_API_KEY` 등록 *(클라이언트 코드에 키 직접 삽입 금지)*
-* **AI가 구현할 일**
-  * [ ] 서버리스 프록시(`/api/chat`) 구현 (API 키 서버 은닉 + 호출량/입력 길이 가드 + 장애 시 로컬 엔진 자동 폴백)
-  * [ ] `src/services/geminiChatEngine.ts`를 프록시 호출 구조로 전환하고, 최신 가드레일(단독 `"안녕"` 카드 미생성, `"준비중/뭐부터"` 가짜 일정 금지, 반론 존중, 친근한 반말 + 지정 6개 시그니처 문구 엄수)을 `SYSTEM_PROMPT`에 반영
-  * [ ] `src/services/chatEngine.ts` 기본 라우팅을 프록시 우선 + 오프라인 폴백 하이브리드로 전환
-  * [ ] 복합 실제 대화 5종(해외여행·가족행사·이직·연애·소비) QA 통과 및 새 짧은 주소용 QR 코드 재발급
-* **Done 기준 (1차 완성 목표):** 짧은 주소에서 어떤 자유 주제를 던져도 정재비서 톤 그대로 1~4턴 빈틈 정리 성공, 지인에게 링크만 공유해도 가입·API 키 입력 없이 즉시 AI 비서 사용 가능
+### Step 6. `1차 완성(v1.0) 최종 단계` — Gemini AI(B안) + 짧은 도메인 전환 *(완료 · 1차 완성 달성)*
+* **사용자 작업**
+  * [x] Google AI Studio(`https://aistudio.google.com/apikey`)에서 무료 `GEMINI_API_KEY` 발급
+  * [x] Vercel(`https://vercel.com`)에서 GitHub `jungjaezzang/agent-jj` 연결해 짧은 주소(`https://agent-jj.vercel.app`) 배포
+  * [x] Vercel 환경변수에 `GEMINI_API_KEY` 등록 *(클라이언트 코드 노출 차단)*
+* **AI 구현 작업**
+  * [x] 서버리스 프록시(`api/chat.ts`) 구현 (`GET` 헬스체크 + `POST` API 키 은닉 · 속도 제한 · 모델 폴백)
+  * [x] `src/services/geminiChatEngine.ts` 프록시 호출 + 가드레일 동기화(단독 인사/불만 `'chat'` 분리, 반론 수용, 가짜 일정 차단, 1~4턴 반말 + 지정 6개 시그니처 유지)
+  * [x] `src/services/chatEngine.ts` Vercel 도메인 프록시 우선 + 오프라인·정적 폴백 하이브리드 전환 및 `public/sw.js` `v6` `/api/*` 우회
+  * [x] `npm test` Gemini 매퍼 회귀 테스트 3종 추가 + 라이브 `/api/chat` · 모바일 QA · 새 짧은 주소 QR 코드 발급
 
 ### Step 7. 선택 보류 *(사용자 확정: Step 6까지를 1차 완성으로 기준 설정)*
 * 추후 필요 시에만 검토: 지인 실사용 피드백 튜닝, `+ 새 대화` 메시지 세션 분리, 초경량 일정 직접 수정/정렬
@@ -199,10 +202,9 @@ npm run dev
 새 환경(Cursor, Claude Code, ChatGPT, 새 Antigravity 세션 등)을 열었을 때 아래 블록을 그대로 붙여넣으면 즉시 작업이 연결됩니다.
 
 ```text
-나는 '정재비서 (Agent JJ)' 프로젝트를 이어서 작업하려고 해.
+나는 '정재비서 (Agent JJ)' 프로젝트(1차 완성 v1.0: https://agent-jj.vercel.app)를 이어서 개선하려고 해.
 먼저 저장소의 AGENTS.md, docs/PROJECT_HANDOFF.md, docs/WORK_SPEC_v2.md를 읽고
 확정된 컨셉, 톤앤매너(일반 반말 + 지정 6개 시그니처 문구만 사용), 의도적 제외 항목,
-현재 기술 구조를 정확히 파악해.
-파악이 끝나면 docs/PROJECT_HANDOFF.md의 5장(다음으로 해야 할 일)에 있는
-Step 6(Vercel+Gemini B안 연결 · 1차 완성 목표)을 순서대로 진행해 줘.
+Vercel /api/chat + 로컬 폴백 하이브리드 구조를 정확히 파악해.
+파악이 끝나면 [여기에 추가 요청사항 입력]을 진행해 줘.
 ```

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { formatCardForKakao } from '../src/services/cardExporter';
+import { buildEngineOutputFromGeminiJson } from '../src/services/geminiChatEngine';
 import { runLocalChatTurn } from '../src/services/localChatEngine';
 import type { LensType } from '../src/types';
 
@@ -164,5 +165,81 @@ const promoCheck = runLocalChatTurn({
 });
 assert.equal(promoCheck.newSchedule, undefined);
 
+// 10. Gemini mapper: 'chat' intent leaves lens/card/notes clean
+const geminiChatGreeting = buildEngineOutputFromGeminiJson(
+  {
+    replyText: '안녕! 지금 어떤 일정이나 고민이 있어?',
+    lens: 'chat',
+    quickReplies: ['해외여행 준비', '일정 체크'],
+    capturedLens: null,
+    capturedNote: null,
+    schedule: null,
+    completeSummary: null,
+  },
+  { userText: '안녕', activeTopic: null }
+);
+assert.equal(geminiChatGreeting.assistantMessage.lens, undefined);
+assert.equal(geminiChatGreeting.assistantMessage.hookPhrase, undefined);
+assert.equal(geminiChatGreeting.newCard, undefined);
+assert.equal(geminiChatGreeting.nextActiveTopic, null);
+assert.equal(geminiChatGreeting.assistantMessage.engineSource, 'gemini');
+
+// 11. Gemini mapper: pushback with capturedLens=null does not pollute notes
+const openTopic = {
+  id: 'topic-test-open',
+  topicTitle: '엄마 환갑 식사 장소',
+  relation: 'family' as const,
+  weight: 'medium' as const,
+  plannedLenses: ['variable' as const],
+  currentStepIndex: 0,
+  askedLens: 'variable' as const,
+  notes: {},
+  completed: false,
+  turnCount: 1,
+};
+const geminiPushback = buildEngineOutputFromGeminiJson(
+  {
+    replyText: '맞아, 예산 상한선부터 정하는 게 훨씬 좋지! 총 얼마 선까지 생각하고 있어?',
+    lens: 'variable',
+    capturedLens: null,
+    capturedNote: null,
+    schedule: null,
+    quickReplies: ['150만원 안팎', '200만원 정도'],
+  },
+  { userText: '예산부터 정해야되는거아냐?', activeTopic: openTopic }
+);
+assert.equal(geminiPushback.assistantMessage.lens, 'variable');
+assert.equal(geminiPushback.assistantMessage.hookPhrase, '어떡하나여!');
+assert.equal(geminiPushback.newCard, undefined);
+assert.equal(geminiPushback.nextActiveTopic?.notes.variable, undefined);
+
+// 12. Gemini mapper: 'complete' creates summary card with 잘해씸니다!
+const geminiComplete = buildEngineOutputFromGeminiJson(
+  {
+    replyText: '빈틈없이 싹 정리했네! 카드 한 장으로 챙겨뒀어.',
+    lens: 'complete',
+    relation: 'family',
+    weight: 'medium',
+    capturedLens: 'mitigation',
+    capturedNote: '고모 해산물 알레르기 대비 메뉴 폭 넓은 호텔 뷔페 선택',
+    completeSummary: {
+      title: '엄마 환갑 식사 장소 결정',
+      takeaway: '예산 200만원 선·고모 해산물 알레르기 배려해 호텔 뷔페로 확정!',
+      points: {
+        variable: '예산 200만원 상한',
+        mitigation: '고모 해산물 알레르기 대비 메뉴 폭 넓은 호텔 뷔페 선택',
+      },
+    },
+  },
+  { userText: '여기까지 정리해줘', activeTopic: openTopic }
+);
+assert.equal(geminiComplete.assistantMessage.lens, 'complete');
+assert.equal(geminiComplete.assistantMessage.hookPhrase, '잘해씸니다!');
+assert.ok(geminiComplete.newCard !== undefined);
+assert.equal(geminiComplete.newCard?.title, '엄마 환갑 식사 장소 결정');
+assert.ok(geminiComplete.newCard?.points.mitigation?.includes('알레르기'));
+assert.equal(geminiComplete.nextActiveTopic?.completed, true);
+
 console.log('CORE_V2_VERIFICATION_PASSED');
+
 
