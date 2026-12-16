@@ -1,8 +1,16 @@
-const PRIMARY_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
-const FALLBACK_MODEL = 'gemini-2.5-flash-lite';
+const ENV_MODEL = process.env.GEMINI_MODEL?.trim() || '';
+const PRIMARY_MODEL = ENV_MODEL || 'gemini-4-hydrogen';
+const CANDIDATE_MODELS = Array.from(
+  new Set(
+    [ENV_MODEL, 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter(Boolean)
+  )
+);
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 25;
-const UPSTREAM_TIMEOUT_MS = 15_000;
+const UPSTREAM_TIMEOUT_MS = 16_000;
+const MODEL_CACHE_TTL_MS = 5 * 60_000;
+
+let discoveredModelsCache: { expiresAt: number; models: string[] } | null = null;
 
 interface RateBucket {
   count: number;
@@ -168,22 +176,132 @@ function stripJsonCodeFences(raw: string): string {
   return match ? match[1].trim() : trimmed;
 }
 
+function extractUpstreamErrorInfo(errText: string): { code: string; message: string } {
+  const redact = (value: string) => value.replace(/AIza[0-9A-Za-z_-]+/g, '[REDACTED]');
+  try {
+    const parsed = JSON.parse(errText) as {
+      error?: { status?: unknown; code?: unknown; message?: unknown };
+    };
+    const code =
+      typeof parsed?.error?.status === 'string'
+        ? parsed.error.status
+        : typeof parsed?.error?.code === 'number'
+        ? String(parsed.error.code)
+        : 'HTTP_ERROR';
+    const message =
+      typeof parsed?.error?.message === 'string' ? redact(parsed.error.message).slice(0, 160) : '';
+    return { code, message };
+  } catch {
+    return { code: 'HTTP_ERROR', message: redact(errText).slice(0, 120) };
+  }
+}
+
+function parseGeminiJson(rawText: string): Record<string, unknown> | null {
+  const cleaned = stripJsonCodeFences(rawText);
+  const candidates = [cleaned];
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start !== -1 && end > start) {
+    candidates.push(cleaned.slice(start, end + 1));
+  }
+
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate) as Record<string, unknown>;
+      if (parsed && typeof parsed.replyText === 'string' && parsed.replyText.trim()) {
+        return parsed;
+      }
+    } catch {
+      // Try next JSON slice candidate
+    }
+  }
+  return null;
+}
+
+function scoreDiscoveredModel(modelId: string): number {
+  let score = 0;
+  if (/hydrogen/i.test(modelId)) score += 100;
+  if (/flash-lite/i.test(modelId)) score += 80;
+  else if (/flash/i.test(modelId)) score += 60;
+  if (/gemini-4/i.test(modelId)) score += 40;
+  else if (/gemini-3\.8/i.test(modelId)) score += 30;
+  else if (/gemini-3\.5/i.test(modelId)) score += 20;
+  else if (/gemini-3/i.test(modelId)) score += 10;
+  if (/pro/i.test(modelId)) score -= 30;
+  if (/preview|exp/i.test(modelId)) score -= 15;
+  return score;
+}
+
+async function discoverFallbackModels(apiKey: string): Promise<string[]> {
+  if (discoveredModelsCache && discoveredModelsCache.expiresAt > Date.now()) {
+    return discoveredModelsCache.models;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5_000);
+
+  try {
+    const res = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',
+      {
+        method: 'GET',
+        headers: { 'x-goog-api-key': apiKey },
+        signal: controller.signal,
+      }
+    );
+
+    if (!res.ok) {
+      return [];
+    }
+
+    const json = (await res.json()) as {
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+    };
+
+    const excluded =
+      /embedding|aqa|imagen|veo|tts|image|omni|transcribe|live|genie|lyria|nano-banana|robotics|computer-use|learnlm/i;
+
+    const filtered = (json.models ?? [])
+      .filter(
+        (m) =>
+          typeof m.name === 'string' &&
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent')
+      )
+      .map((m) => m.name!.replace(/^models\//, ''))
+      .filter((id) => /^gemini-/i.test(id) && !excluded.test(id))
+      .sort((a, b) => scoreDiscoveredModel(b) - scoreDiscoveredModel(a))
+      .slice(0, 8);
+
+    discoveredModelsCache = {
+      expiresAt: Date.now() + MODEL_CACHE_TTL_MS,
+      models: filtered,
+    };
+    return filtered;
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function callGeminiModel(params: {
   apiKey: string;
   model: string;
   contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>;
-  includeThinkingConfig: boolean;
-}): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; status: number; bodyText: string }> {
+  useJsonMimeType: boolean;
+}): Promise<
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; status: number; errorCode: string; detail: string }
+> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
 
   const generationConfig: Record<string, unknown> = {
-    responseMimeType: 'application/json',
-    temperature: 0.65,
-    maxOutputTokens: 1200,
+    maxOutputTokens: 2048,
   };
-  if (params.includeThinkingConfig) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  if (params.useJsonMimeType) {
+    generationConfig.responseMimeType = 'application/json';
   }
 
   try {
@@ -208,20 +326,44 @@ async function callGeminiModel(params: {
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      return { ok: false, status: res.status, bodyText: errText.slice(0, 300) };
+      const info = extractUpstreamErrorInfo(errText);
+      return {
+        ok: false,
+        status: res.status,
+        errorCode: info.code,
+        detail: info.message,
+      };
     }
 
     const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>;
     };
-    const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+    const parts = json.candidates?.[0]?.content?.parts ?? [];
+    const rawText = parts
+      .filter((p) => !p.thought && typeof p.text === 'string' && p.text.trim().length > 0)
+      .map((p) => p.text!)
+      .join('\n')
+      .trim();
+
     if (!rawText) {
-      return { ok: false, status: 502, bodyText: 'EMPTY_CANDIDATE_TEXT' };
+      return {
+        ok: false,
+        status: 502,
+        errorCode: 'EMPTY_CANDIDATE_TEXT',
+        detail: '',
+      };
     }
 
-    const parsed = JSON.parse(stripJsonCodeFences(rawText)) as Record<string, unknown>;
-    if (!parsed || typeof parsed.replyText !== 'string' || !parsed.replyText.trim()) {
-      return { ok: false, status: 502, bodyText: 'INVALID_JSON_PAYLOAD' };
+    const parsed = parseGeminiJson(rawText);
+    if (!parsed) {
+      return {
+        ok: false,
+        status: 502,
+        errorCode: 'INVALID_JSON_PAYLOAD',
+        detail: '',
+      };
     }
 
     return { ok: true, data: parsed };
@@ -230,7 +372,8 @@ async function callGeminiModel(params: {
     return {
       ok: false,
       status: isAbort ? 504 : 502,
-      bodyText: isAbort ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_FETCH_FAILED',
+      errorCode: isAbort ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_FETCH_FAILED',
+      detail: '',
     };
   } finally {
     clearTimeout(timer);
@@ -251,6 +394,7 @@ export default {
           ok: true,
           configured: apiKey.length > 0,
           model: PRIMARY_MODEL,
+          candidates: CANDIDATE_MODELS,
         },
         { headers: { 'Cache-Control': 'no-store' } }
       );
@@ -327,42 +471,82 @@ export default {
       },
     ];
 
-    const modelsToTry =
-      PRIMARY_MODEL === FALLBACK_MODEL ? [PRIMARY_MODEL] : [PRIMARY_MODEL, FALLBACK_MODEL];
-
+    const triedModels: Array<{ model: string; status: number; code: string }> = [];
+    const triedSet = new Set<string>();
     let lastStatus = 502;
-    for (const model of modelsToTry) {
+    let lastErrorCode = 'UPSTREAM_ERROR';
+    let lastDetail = '';
+
+    const attemptModel = async (model: string) => {
+      triedSet.add(model);
       let result = await callGeminiModel({
         apiKey,
         model,
         contents,
-        includeThinkingConfig: true,
+        useJsonMimeType: true,
       });
 
-      if (!result.ok && result.status === 400 && /thinking/i.test(result.bodyText)) {
+      if (!result.ok && result.status === 400) {
         result = await callGeminiModel({
           apiKey,
           model,
           contents,
-          includeThinkingConfig: false,
+          useJsonMimeType: false,
         });
       }
 
       if (result.ok) {
-        return Response.json(
-          { data: result.data, modelUsed: model },
-          { headers: { 'Cache-Control': 'no-store' } }
-        );
+        return result.data;
       }
 
       lastStatus = result.status;
-      if (result.status !== 429 && result.status !== 503 && result.status !== 404) {
+      lastErrorCode = result.errorCode;
+      lastDetail = result.detail;
+      triedModels.push({ model, status: result.status, code: result.errorCode });
+      return null;
+    };
+
+    for (const model of CANDIDATE_MODELS) {
+      const data = await attemptModel(model);
+      if (data) {
+        return Response.json(
+          { data, modelUsed: model },
+          { headers: { 'Cache-Control': 'no-store' } }
+        );
+      }
+      if (lastStatus === 401 || lastStatus === 403) {
         break;
       }
     }
 
+    if (lastStatus !== 401 && lastStatus !== 403) {
+      const discovered = await discoverFallbackModels(apiKey);
+      let extraTries = 0;
+      for (const model of discovered) {
+        if (triedSet.has(model)) continue;
+        extraTries += 1;
+        if (extraTries > 4) break;
+        const data = await attemptModel(model);
+        if (data) {
+          return Response.json(
+            { data, modelUsed: model },
+            { headers: { 'Cache-Control': 'no-store' } }
+          );
+        }
+        if (lastStatus === 401 || lastStatus === 403) {
+          break;
+        }
+      }
+    }
+
     return Response.json(
-      { error: 'UPSTREAM_ERROR', upstreamStatus: lastStatus },
+      {
+        error: 'UPSTREAM_ERROR',
+        upstreamStatus: lastStatus,
+        errorCode: lastErrorCode,
+        detail: lastDetail,
+        triedModels,
+      },
       { status: 502, headers: { 'Cache-Control': 'no-store' } }
     );
   },

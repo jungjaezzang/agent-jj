@@ -44,7 +44,7 @@ export async function runHybridChatTurn(params: {
     try {
       return await runGeminiChatTurn({
         apiKey: settings.geminiApiKey,
-        model: settings.geminiModel || 'gemini-2.5-flash',
+        model: settings.geminiModel || 'gemini-4-hydrogen',
         userText: params.userText,
         history: params.history,
         activeTopic: params.activeTopic,
