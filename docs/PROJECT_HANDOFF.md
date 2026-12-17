@@ -1,6 +1,6 @@
 # 정재비서 (Agent JJ) — 프로젝트 진행 현황 · 전문가 점검 · 인수인계서
 
-> **작성 기준일:** 2026-12-16 (UTC) / `main` 기준 최신 커밋 이후
+> **작성 기준일:** 2026-12-17 (KST) / 1차 완성(v1.0) 최종 마감
 > **전문가 점검 페르소나:** 30년 차 프로덕트 아키텍트 · AI 서비스 총괄 디렉터(CPO / CTO 겸임)
 > **목적:** 어떤 PC, 어떤 AI 에이전트(Claude / ChatGPT / Cursor / Gemini / 새 Antigravity 세션)에서 열더라도 **맥락 유실 없이 1분 만에 그대로 이어서 개발·배포**할 수 있도록 확정 규칙, 현황, 코드 구조, 냉정한 개선점을 하나로 정리한 단일 기준 문서(Single Source of Truth)입니다.
 
@@ -41,6 +41,19 @@
 * **`lz-string` URL 비교 링크 공유** — 카카오톡으로 앱/요약 카드 공유 기능으로 단순화.
 * **TailwindCSS** — 앱 소스(`src/`)에는 사용하지 않고 Vanilla CSS(`tokens.css`, `index.css`)만 사용.
 
+### 1.4 AI 대화 유도 구조 및 2중 가드레일 (v1.0 확정)
+* **2중 규칙 강제:**
+  * **서버 프롬프트 (`api/chat.ts` `SYSTEM_PROMPT`):** JSON 강제 스키마와 톤·호흡·예외 규칙을 Gemini에 주입합니다.
+  * **클라이언트 코드 검증 (`src/services/geminiChatEngine.ts`):** 선택된 `lens`에 따라 정확한 철자의 배지(`hookPhrase`)를 매핑하고, AI가 본문 맨 앞에 동일 시그니처를 또 붙인 경우 `stripDuplicateLeadingHook`으로 중복 제거하며, 가짜 일정/반론 오염을 차단합니다.
+* **모델 우선순위 & 안전망:**
+  * 무료 티어 한도(500 RPD · 15 RPM)와 최저 지연 기준 **`gemini-3.5-flash-lite`** 우선 → `gemini-3.1-flash-lite` → `gemini-3.6-flash` → `gemini-4-hydrogen` → `gemini-3.8-flash` → `/v1beta/models` 자동 탐색 순으로 폴백하며, 네트워크 장애·한도 초과 시 내장 스마트 로컬 엔진(`localChatEngine.ts`)이 대화를 이어받습니다.
+* **대화 유도 규칙 5축:**
+  1. 친근한 반말 + 지정 6개 위트 문구 배지만 고정
+  2. 고민 무게(`light` 1~2턴 / `medium` 2~3턴 / `heavy` 3~4턴)에 맞춘 **1턴 1질문 + 빠른 답장 칩 2~3개**
+  3. 구체적 제약 조건 직격 + 반론 수용(`capturedLens: null`로 답안 오염 방지) + 단독 인사·불만 항의 `'chat'` 분리
+  4. 확정된 날짜·약속만 상단 서랍 일정으로 자동 추출(`준비 중`·`할인 홍보` 제외)
+  5. 5대 렌즈 `잘해씸니다!` 요약 카드 완성 + 단일 서랍 자동 보관 및 카톡 복사·PNG 저장
+
 ---
 
 ## 2. 지금까지의 진행 현황 (Milestones & Commits)
@@ -53,12 +66,13 @@
 | **Step 4-A. 실사용 피드백 (대화 지능)** | 해외여행·반론·항의 대화 로그 분석 후 ① 9개 일상 도메인 + `해외여행` 전용 순서 가이드 ② `"준비중/뭐부터/오늘만 할인"` 가짜 `"오늘 체크"` 일정 오탐 차단 ③ `"~부터 정해야되는거아냐?"` 반론 수용 ④ `"못알아듣니?"` 항의 방어 + 솔직한 사과/선택 칩 ⑤ 단독 `"안녕"` 가드 구현 | 완료 | `a7ad776` (`main`) |
 | **Step 4-B. 로고 확정 & 캐시 갱신** | 1차 강아지 로고(“느끼·진지함”) 반려 후 귀여운 시안 A/B/C/D 검토 → 최종 **시안 A**(딥 틸·플랫 시바/코기) 채택, 4종 PNG 추출 및 `sw.js` `v4` / `?v=4` 캐시 무효화 배포 | 완료 | `9ddb601` (`main`), `0b01425` (`gh-pages`) |
 | **Step 5. 공유 안전장치 & 카톡 미리보기** | 서랍 `대화 기록 초기화` 2단계 확인 UI, 카톡 Open Graph 메타태그, `npm test` 스크립트 정식 등록, 미사용 템플릿 에셋 정리, `sw.js` `v5` 배포 | 완료 | `541c37f` (`main`), `0b3f92e` (`gh-pages`) |
-| **Step 6. 1차 완성(v1.0) — Gemini AI & 짧은 주소** | Vercel(`https://agent-jj.vercel.app`) 연결, 서버리스 프록시 `api/chat.ts` 구축(`GEMINI_API_KEY` 보호 + 속도제한 + 폴백), 프록시 우선 하이브리드 라우팅 & 가드레일 동기화, `sw.js` `v6` 배포 | 완료 | Step 6 (v1.0) 배포 커밋 |
+| **Step 6. 1차 완성(v1.0) — Gemini AI & 짧은 주소** | Vercel(`https://agent-jj.vercel.app`) 연결, 서버리스 프록시 `api/chat.ts` 구축(`gemini-3.5-flash-lite` 500 RPD 우선 + 다중 모델 자동 폴백 + 속도제한 + 배지 중복 제거 `stripDuplicateLeadingHook`), 프록시 우선 하이브리드 라우팅 & `sw.js` `v6` 배포 | 완료 | `16aba2c` → `7eac9de` → `9ca4384` → `542c9c4` (`main`), `f325f0e` (`gh-pages`) |
 
 ### 최근 검증 확인 내역
-* `npx tsc --noEmit` / `npm run build` / `npm run lint`(`oxlint`) — **오류 0건, 경고 0건**.
-* 핵심 엔진·Gemini 매퍼 회귀 테스트 (`npm test` / `scripts/verify-core.ts`) — **12종 시나리오 전체 통과** (`CORE_V2_VERIFICATION_PASSED`).
-* 실배포 주소(`https://agent-jj.vercel.app`) 라이브 `/api/chat` Gemini 응답 확인 + 모바일 뷰포트(`390×844`) 3턴 복합 대화 QA 검증 완료.
+* `npx tsc -p tsconfig.node.json --noEmit && npx tsc -p tsconfig.app.json --noEmit && npm run build && npm run lint` — **오류 0건, 경고 0건**.
+* 핵심 엔진·Gemini 매퍼 회귀 테스트 (`npm test` / `scripts/verify-core.ts`) — **13종 시나리오 전체 통과** (`CORE_V2_VERIFICATION_PASSED`, 배지 문구 중복 제거 테스트 포함).
+* 라이브 `POST https://agent-jj.vercel.app/api/chat` 3턴 연속 복합 대화 검증 통과 (1턴 `2.27s` · 2턴 `7.49s` · 3턴 `8.95s`, 전 턴 `HTTP 200`, 5대 렌즈 `잘해씸니다!` 요약 카드 생성).
+* 모바일 뷰포트(`390×844`) 실브라우저 QA 통과 (콘솔/페이지 에러 0건, 가로 넘침 0px, 시안 A 로고·단일 서랍·요약 카드 확인).
 
 ---
 
@@ -110,13 +124,10 @@ agent-jj/
 npm install
 npm run dev
 
-# 2. 타입체크 + 프로덕션 빌드 + 린트 (필수 게이트)
-npx tsc --noEmit && npm run build && npm run lint
+# 2. 타입체크 + 프로덕션 빌드 + 린트 + 핵심 테스트 (필수 게이트)
+npx tsc -p tsconfig.node.json --noEmit && npx tsc -p tsconfig.app.json --noEmit && npm run build && npm run lint && npm test
 
-# 3. 핵심 대화 엔진 회귀 테스트 실행
-npm test
-
-# 4. GitHub Pages 배포 (dist 산출물을 gh-pages 브랜치에 반영)
+# 3. GitHub Pages 배포 (dist 산출물을 gh-pages 브랜치에 반영)
 git fetch origin gh-pages && rm -rf /tmp/jj-ghp
 git worktree add --detach /tmp/jj-ghp origin/gh-pages
 find /tmp/jj-ghp -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
@@ -130,45 +141,35 @@ git worktree remove --force /tmp/jj-ghp && rm -rf /tmp/jj-ghp
 
 ## 4. 전문가 점검 및 우선순위별 개선 로드맵 (CPO/CTO Audit)
 
-> **현재 종합 진단 (MVP 완성도: 8.2 / 10):** 모바일 1화면 UX, 귀여운 캐릭터 브랜딩, 톤앤매너(반말+6개 시그니처), 일정·요약 카드 자동화, 가벼운 공유 흐름은 **실제 지인에게 바로 건네고 써볼 수 있는 탄탄한 수준**에 도달했습니다. 다만 **“모든 대화에서 사람처럼 빈틈을 파고드는 AI 비서”**라는 최종 목표 관점에서는 아래와 같은 구조적 병목과 실사용 위험이 남아 있습니다.
+> **v1.0 1차 완성 종합 진단 (실사용 준비도: 9.3 / 10 — 지인 배포·실사용 완료):** 모바일 1화면 UX, 시안 A 캐릭터 브랜딩, 톤앤매너(반말+지정 6개 시그니처), 2중 가드레일 기반 Gemini AI 자유 대화, 일정·요약 카드 자동화, 2단계 초기화 방어, 카톡 공유 흐름이 모두 통합되어 **초기 감사에서 식별한 P0·P1 리스크를 전부 해소하고 실배포 검증까지 마친 상태**입니다.
 
-### [P0] 최우선 — 제품의 본질 완성 (자유 대화 지능 + 짧은 주소)
-1. **로컬 규칙 엔진(A안)의 천장 돌파 → Gemini API 프록시(B안) 연결**
-   * **현황:** `localChatEngine.ts`가 9개 도메인·반론·항의까지 꽤 영리하게 대응하지만, 본질적으로 정규식·패턴 분기 구조입니다. 예를 들어 *"엄마 환갑을 한정식으로 할지 호텔 뷔페로 할지 고민인데 고모가 해산물을 못 드셔"* 같은 복합 문장에서는 핵심 조건(‘고모의 해산물 알레르기’)을 읽어 질문하지 못합니다.
-   * **조치:** **Vercel** 또는 **Cloudflare Pages + Workers**로 호스팅을 옮기고 서버리스 프록시(`/api/chat` 또는 `/api/gemini`) 뒤에 Gemini API 키(`gemini-3.5-flash-lite`, 500 RPD 무료 티어·최저 지연 기준, 자동 폴백 체인 포함)를 배치합니다.
-   * **기대 효과:** ① `agent-jj.vercel.app` / `agent-jj.pages.dev` 짧은 주소 동시 해결 ② 지인에게 링크만 보내도 API 키 입력 없이 전원이 진짜 AI 비서 사용 ③ API 키 브라우저 노출 원천 차단.
-2. **`geminiChatEngine.ts` 가드레일 동기화**
-   * **현황:** 현재 `geminiChatEngine.ts`는 클라이언트 직접 API 키 호출 방식(`generativelanguage.googleapis.com`)만 구현되어 있으며, 최근 로컬 엔진에 추가한 최신 규칙(단독 인사 시 카드/일정 미생성, `"준비중/뭐부터"` 가짜 일정 금지, 반론 존중)이 시스템 프롬프트에 아직 보강되지 않았습니다.
-   * **조치:** 프록시 URL 우선 호출 구조로 변경하고 `SYSTEM_PROMPT`에 위 가드레일을 정식 반영합니다.
+### [P0] ✅ 해결 완료 (v1.0 반영) — 제품의 본질 완성 (자유 대화 지능 + 짧은 주소)
+1. **Gemini API 서버리스 프록시 연결 + 짧은 Vercel 도메인 전환 완료**
+   * **구현:** `api/chat.ts` 서버리스 함수 뒤에 `GEMINI_API_KEY`를 은닉하고, `https://agent-jj.vercel.app` 공식 짧은 주소로 배포했습니다. 무료 티어 한도(500 RPD)와 응답 지연을 잡기 위해 `gemini-3.5-flash-lite` 우선 → `gemini-3.1-flash-lite` → `gemini-3.6-flash` → `gemini-4-hydrogen` → `gemini-3.8-flash` → 자동 탐색 순으로 폴백하며, 장애 시 `localChatEngine.ts`가 대화를 안전하게 이어받습니다.
+   * **결과:** 지인에게 링크만 보내도 로그인·API 키 입력 없이 즉시 문맥형 AI 대화가 가능하며, 실서버 3턴 연속 복합 대화(`HTTP 200`, 2.27s~8.95s)를 검증했습니다.
+2. **`geminiChatEngine.ts` 2중 가드레일 동기화 & 배지 중복 제거 완료**
+   * **구현:** 서버 `SYSTEM_PROMPT`와 클라이언트 `buildEngineOutputFromGeminiJson`을 동기화해 단독 인사/항의 `'chat'` 분리, 반론 수용(`capturedLens: null`), 가짜 일정 차단, 본문 앞 중복 시그니처 자동 제거(`stripDuplicateLeadingHook`)를 적용했습니다.
 
-### [P1] 단기 개선 — 실사용 안전성 및 바이럴 완성도
-1. **`대화 기록 초기화` 오터치 사고 방지 (`src/components/DrawerSheet.tsx`)**
-   * **발견된 위험:** 서랍 하단에 주 버튼 `💬 카카오톡으로 공유하기`(`#btn-share-kakao`) 바로 아래 `대화 기록 초기화`(`#btn-reset-all`)가 있으며, 클릭 시 **확인창 없이 즉시 전체 대화·일정·카드가 삭제**됩니다. 실사용 중 손가락 오터치 시 사용자 데이터를 한 번에 날릴 위험이 큽니다.
-   * **조치:** 1탭 즉시 삭제 대신 2단계 확인(예: 인라인 `"정말 다 지울까? [취소] [삭제]"`)을 붙이세요.
-2. **카카오톡 링크 공유 시 썸네일 카드(Open Graph) 추가 (`index.html`)**
-   * **현황:** `index.html`에 `og:title`, `og:description`, `og:image`, `og:url` 메타태그가 없어 카톡에 링크를 붙여넣을 때 밋밋한 텍스트 링크로만 보일 수 있습니다.
-   * **조치:** `og:image`에 `https://jungjaezzang.github.io/agent-jj/icon-512.png?v=4` 등을 지정해 카톡 공유 시 귀여운 시안 A 강아지 아이콘과 소개 문구가 예쁘게 뜨도록 보완합니다.
-3. **테스트 자동화 연결 및 템플릿 잔여 파일 정리**
-   * `package.json`의 `"scripts"`에 `"test": "rolldown scripts/verify-core.ts --platform=node --format=esm --file /tmp/verify-core.mjs && node /tmp/verify-core.mjs && rm -f /tmp/verify-core.mjs"` 같은 테스트 명령을 정식 등록해 CI/다른 PC에서도 `npm test` 한 줄로 검증되게 합니다.
-   * Vite 초기 생성 시 남은 미사용 에셋(`src/assets/hero.png`, `react.svg`, `vite.svg`)을 삭제해 저장소를 깔끔하게 유지합니다.
+### [P1] ✅ 해결 완료 (v1.0 반영) — 실사용 안전성 및 바이럴 완성도
+1. **`대화 기록 초기화` 오터치 사고 방지 (`src/components/DrawerSheet.tsx`):** 1회 클릭 즉시 삭제를 인라인 2단계 확인(`취소` / `전부 삭제`)으로 전환해 실수 삭제를 차단했습니다.
+2. **카카오톡 링크 공유 시 썸네일 카드(Open Graph) (`index.html`):** `og:url`(`https://agent-jj.vercel.app/`), `og:image`(`https://agent-jj.vercel.app/icon-512.png?v=4`) 등 메타태그를 반영해 카톡 미리보기 카드를 완성했습니다.
+3. **테스트 자동화 연결 및 템플릿 잔여 파일 정리:** `package.json`의 `npm test`에 `scripts/verify-core.ts`(13종 테스트)를 정식 등록했고 Vite 초기 템플릿 미사용 에셋을 제거했습니다.
 
-### [P2] 중장기 고도화 — 장기 사용성
-1. **`+ 새 대화` 시 메시지 무한 누적 완화 (`src/App.tsx`, `src/services/storage.ts`)**
-   * 현재 `+ 새 대화`를 누르면 기존 메시지 뒤에 새 환영 메시지가 계속 append 되어 `localStorage` 단일 JSON 크기가 누적됩니다. 최근 세션 30~50개 메시지 슬라이싱 또는 세션 분리 보관 검토가 필요합니다.
-2. **가벼운 일정 수정 & 날짜 정렬 (`DrawerSheet.tsx`)**
-   * 자동 추출된 일정의 제목/시점을 짧게 다듬거나 임박 순으로 정렬하는 최소 기능 검토(단, 입력 폼 피로감이 생기지 않는 선에서 유지).
-3. **지인 3~5명 실사용 로그 기반 프롬프트 튜닝**
-   * B안 연결 후 실제 지인들이 어떤 말투로 말을 거는지 모아 `SYSTEM_PROMPT`의 질문 길이·예시 칩 품질을 다듬는 단계.
+### [P2] 실사용 피드백 이후 선택 고도화 (v1.1 / v2.0 백로그)
+1. **지인 2~5명 실사용 로그 기반 v1.1 프롬프트/톤 미세 튜닝:** 실제 일상 고민·소통 질문을 모아 질문 길이, 직격 강도, 빠른 답장 칩(`quickReplies`)을 다듬는 단계.
+2. **`+ 새 대화` 메시지 세션 분리/슬라이싱 (`src/App.tsx`, `src/services/storage.ts`):** 장기 누적 시 `localStorage` 단일 JSON 비대화 방지를 위해 최근 세션 기준 슬라이싱 또는 세션 분리 보관 검토.
+3. **초경량 일정 직접 수정 & 날짜 정렬 (`DrawerSheet.tsx`):** 자동 추출된 일정 제목/시점을 입력 폼 피로감 없이 가볍게 수정·정렬하는 소폭 편의 개선.
+4. **(필요 시 v2.0 확장) 로그인 · 클라우드 동기화 · 음성 입력 · 커스텀 도메인:** 실사용 반응을 본 뒤 다기기 동기화나 음성 입력이 필요해질 때 확장.
 
 ---
 
 ## 5. 다음으로 해야 할 일 (단계별 실행 체크리스트)
 
-아래 **Step 5 → Step 6** 순서로 **1차 완성(v1.0)** 을 마무리합니다. *(Step 7은 사용자 결정에 따라 추후 선택 보류.)*
+아래 **Step 5 → Step 6** 순서로 **1차 완성(v1.0)** 을 마무리했습니다. *(Step 7은 사용자 결정에 따라 추후 선택 보류.)*
 
 ### Step 5. 지인 공유 전 안전장치 & 카톡 미리보기 마감 *(완료)*
 * [x] **오터치 초기화 방어 (`src/components/DrawerSheet.tsx`):** `대화 기록 초기화` 클릭 시 1회 탭으로 즉시 삭제되지 않도록 인라인 2단계 확인(`"정말 다 지울까? [취소] [삭제]"`) 추가
-* [x] **카카오톡 공유 썸네일 카드 (`index.html`):** `og:title`, `og:description`, `og:image`(`https://jungjaezzang.github.io/agent-jj/icon-512.png?v=4`), `og:url` 메타태그 추가
+* [x] **카카오톡 공유 썸네일 카드 (`index.html`):** `og:title`, `og:description`, `og:image`(`https://agent-jj.vercel.app/icon-512.png?v=4`), `og:url` 메타태그 추가
 * [x] **테스트 표준화 & 잔여 에셋 정리 (`package.json`, `src/assets/`):** `npm test` 스크립트에 `verify-core.ts` 등록 + Vite 초기 템플릿 미사용 파일(`hero.png`, `react.svg`, `vite.svg`) 제거
 * [x] **배포 & 캐시 갱신:** 서비스 워커 `agent-jj-v5` 업데이트 후 `main` · `gh-pages` 배포
 
@@ -181,7 +182,7 @@ git worktree remove --force /tmp/jj-ghp && rm -rf /tmp/jj-ghp
   * [x] 서버리스 프록시(`api/chat.ts`) 구현 (`GET` 헬스체크 + `POST` API 키 은닉 · 속도 제한 · 모델 폴백)
   * [x] `src/services/geminiChatEngine.ts` 프록시 호출 + 가드레일 동기화(단독 인사/불만 `'chat'` 분리, 반론 수용, 가짜 일정 차단, 1~4턴 반말 + 지정 6개 시그니처 유지)
   * [x] `src/services/chatEngine.ts` Vercel 도메인 프록시 우선 + 오프라인·정적 폴백 하이브리드 전환 및 `public/sw.js` `v6` `/api/*` 우회
-  * [x] `npm test` Gemini 매퍼 회귀 테스트 3종 추가 + 라이브 `/api/chat` · 모바일 QA · 새 짧은 주소 QR 코드 발급
+  * [x] `npm test` Gemini 매퍼 회귀 테스트 4종(총 13종) 추가 + 고속 `flash-lite` 우선 체인 · 라이브 3턴 속도 검증 · 모바일 QA · 새 짧은 주소 QR 코드 발급
 
 ### Step 7. 선택 보류 *(사용자 확정: Step 6까지를 1차 완성으로 기준 설정)*
 * 추후 필요 시에만 검토: 지인 실사용 피드백 튜닝, `+ 새 대화` 메시지 세션 분리, 초경량 일정 직접 수정/정렬
